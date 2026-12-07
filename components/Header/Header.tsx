@@ -5,6 +5,7 @@ import { useRouter } from "next/router";
 import React from "react";
 import { FaDiscord, FaGithub } from "react-icons/fa";
 import logoBluePng from "@/src/assets/images/logo_blue.png";
+import { REGISTRY_SELF_HOSTED } from "@/src/constants";
 import { useNextTranslation } from "@/src/hooks/i18n";
 import { useFromUrlParam } from "../common/HOC/useFromUrl";
 import LanguageSwitcher from "../common/LanguageSwitcher";
@@ -52,7 +53,14 @@ const Header: React.FC<HeaderProps> = ({ isLoggedIn, title }) => {
         </span>
       </Link>
       <div className="flex items-center gap-2 bg-gray-900 md:order-2 h-10">
-        {isLoggedIn ? (
+        {REGISTRY_SELF_HOSTED ? (
+          <Link
+            href="/publish"
+            className="inline-flex h-10 items-center rounded-lg bg-blue-700 px-3 text-sm font-medium text-white hover:bg-blue-800"
+          >
+            {router.locale === "zh" ? "上传节点" : "Upload node"}
+          </Link>
+        ) : isLoggedIn ? (
           <div className="h-10 flex items-center">
             <ProfileDropdown />
           </div>

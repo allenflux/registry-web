@@ -8,6 +8,7 @@ import Script from "next/script";
 import posthog from "posthog-js";
 import { useEffect } from "react";
 import { AXIOS_INSTANCE } from "@/src/api/mutator/axios-instance";
+import { REGISTRY_SELF_HOSTED } from "@/src/constants";
 import app from "@/src/firebase";
 import FlowBiteThemeProvider from "../components/flowbite-theme";
 import Layout from "../components/layout";
@@ -19,6 +20,8 @@ import { getAdminJwtToken, isAdminJwtTokenValid } from "@/src/utils/adminJwtStor
 // Add an interceptor to attach the Firebase JWT token to every request
 // Put in _app.tsx because this only works in react-dom environment
 AXIOS_INSTANCE.interceptors.request.use(async (config) => {
+  if (REGISTRY_SELF_HOSTED) return config;
+
   const method = (config.method || "GET").toUpperCase();
   const path = (config.url || "").split("?")[0];
 
@@ -129,9 +132,9 @@ const persistEffect = () => {
   return unsubscribe;
 };
 
-const gaId = process.env.NEXT_PUBLIC_GA_ID;
+const gaId = REGISTRY_SELF_HOSTED ? undefined : process.env.NEXT_PUBLIC_GA_ID;
 
-const isProduction = process.env.NEXT_PUBLIC_ENV === "production";
+const isProduction = !REGISTRY_SELF_HOSTED && process.env.NEXT_PUBLIC_ENV === "production";
 const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 const posthogApiHost = process.env.NEXT_PUBLIC_POSTHOG_API_HOST ?? "https://t.comfy.org";
 
@@ -150,6 +153,8 @@ if (typeof window !== "undefined" && isProduction && posthogKey) {
 
 function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
+  const usesHostedAuth =
+    REGISTRY_SELF_HOSTED && /^\/(auth|admin)(\/|$)/.test(router.pathname);
 
   useEffect(persistEffect, []);
 
@@ -183,7 +188,7 @@ function MyApp({ Component, pageProps }: AppProps) {
           </>
         )}
         <Layout>
-          <Component {...pageProps} />
+          {!usesHostedAuth && <Component {...pageProps} />}
         </Layout>
       </FlowBiteThemeProvider>
     </QueryClientProvider>

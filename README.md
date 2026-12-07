@@ -29,6 +29,19 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+### 自托管 Registry
+
+自托管模式从 Go Registry 读取节点目录和详情。在 `/ui/publish` 选择已构建的节点 ZIP，填写匹配的发布信息和发布者令牌。发布完成后，页面会提供可复制的 `包名@版本#SHA256` 条目，用于 ComfyUI 的预装清单。
+
+构建前端时指定对外可访问的 Registry API 地址。反向代理把 `/ui` 和它的子路径交给前端，其余请求交给 Go Registry，这样网页、API 和签名上传地址使用同一个 HTTPS 来源。
+
+```sh
+NEXT_PUBLIC_BACKEND_URL=https://registry.example.com \
+  docker compose -f compose.selfhosted.yml up --build -d --wait
+```
+
+前端默认监听 `127.0.0.1:18085`。直接运行 Next.js 时，设置 `NEXT_PUBLIC_REGISTRY_SELF_HOSTED=true`、`NEXT_PUBLIC_REGISTRY_BASE_PATH=/ui` 和同一个 `NEXT_PUBLIC_BACKEND_URL`。
+
 ### GitHub OAuth App Setup
 
 For features that require GitHub authentication (like node claiming), you'll need to set up a GitHub OAuth App. See [docs/github-app.md](docs/github-app.md) for detailed setup instructions.

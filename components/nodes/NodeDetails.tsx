@@ -9,7 +9,7 @@ import { HiTrash } from "react-icons/hi";
 import { MdEdit, MdOpenInNew } from "react-icons/md";
 import { toast } from "react-toastify";
 import analytic from "src/analytic/analytic";
-import { UNCLAIMED_ADMIN_PUBLISHER_ID } from "src/constants";
+import { REGISTRY_SELF_HOSTED, UNCLAIMED_ADMIN_PUBLISHER_ID } from "src/constants";
 import {
   NodeStatus,
   NodeVersion,
@@ -118,14 +118,16 @@ const NodeDetails = () => {
 
   const { data: permissions } = useGetPermissionOnPublisherNodes(publisherId ?? "", nodeId, {
     query: {
-      enabled: !!_nodeId && !!publisherId,
+      enabled: !REGISTRY_SELF_HOSTED && !!_nodeId && !!publisherId,
     },
   });
 
-  const { data: user } = useGetUser();
+  const { data: user } = useGetUser({ query: { enabled: !REGISTRY_SELF_HOSTED } });
   const isAdmin = user?.isAdmin;
   const canEdit = isAdmin || permissions?.canEdit;
-  const { data: myPublishers } = useListPublishersForUser({});
+  const { data: myPublishers } = useListPublishersForUser({
+    query: { enabled: !REGISTRY_SELF_HOSTED },
+  });
   const warningForAdminEdit = isAdmin && !myPublishers?.map((e) => e.id)?.includes(publisherId); // if admin is editing a node that is not owned by them, show a warning
 
   const { data: nodeVersions, refetch: refetchVersions } = useListNodeVersions(
@@ -147,6 +149,12 @@ const NodeDetails = () => {
   );
 
   const isUnclaimed = node?.publisher?.id === UNCLAIMED_ADMIN_PUBLISHER_ID;
+  const registryUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+  const registryVersion = node?.latest_version?.version;
+  const installCommand =
+    REGISTRY_SELF_HOSTED && registryUrl && registryVersion
+      ? `COMFY_REGISTRY_URL='${registryUrl.replaceAll("'", "'\\''")}' comfy node install ${nodeId}@${registryVersion} --no-deps`
+      : `comfy node install ${nodeId}`;
 
   const queryClient = useQueryClient();
   const banNodeMutation = useBanPublisherNode();
@@ -476,7 +484,7 @@ const NodeDetails = () => {
                       )}
                     </p>
                   ) : (
-                    <CopyableCodeBlock code={`comfy node install ${nodeId}`} />
+                    <CopyableCodeBlock code={installCommand} />
                   )}
 
                   {isUnclaimed && user && node.status !== NodeStatus.NodeStatusBanned && (

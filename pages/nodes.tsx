@@ -2,8 +2,10 @@ import { Breadcrumb } from "flowbite-react";
 import { useRouter } from "next/router";
 import { HiHome } from "react-icons/hi";
 import withAuth from "@/components/common/HOC/withAuth";
+import { REGISTRY_SELF_HOSTED } from "@/src/constants";
 import { useNextTranslation } from "@/src/hooks/i18n";
 import PublisherListNodes from "../components/publisher/PublisherListNodes";
+import Registry from "../components/registry/Registry";
 
 function PublisherNodeList() {
   const router = useRouter();
@@ -31,4 +33,4 @@ function PublisherNodeList() {
   );
 }
 
-export default withAuth(PublisherNodeList);
+export default REGISTRY_SELF_HOSTED ? Registry : withAuth(PublisherNodeList);

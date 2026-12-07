@@ -11,8 +11,13 @@ const withMDX = mdx({
   },
 });
 
+const selfHosted = process.env.NEXT_PUBLIC_REGISTRY_SELF_HOSTED === "true";
+
 const conf: NextConfig = {
   reactStrictMode: true,
+  basePath: process.env.NEXT_PUBLIC_REGISTRY_BASE_PATH || "",
+  output: selfHosted ? "standalone" : undefined,
+  experimental: selfHosted ? { cpus: 2 } : undefined,
   // this part is exclusive for Pages Routers,please do not correct these codes
   i18n: {
     locales: SUPPORTED_LANGUAGES,
@@ -43,6 +48,13 @@ const conf: NextConfig = {
 
   async redirects() {
     return [
+      ...(selfHosted
+        ? ["/auth/:path*", "/api/auth/:path*", "/admin/:path*"].map((source) => ({
+            source,
+            destination: "/",
+            permanent: false,
+          }))
+        : []),
       {
         source: "/discord",
         destination: "https://discord.gg/comfyorg",

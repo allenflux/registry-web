@@ -33,7 +33,7 @@ export default function Layout({ children }: React.PropsWithChildren) {
       <Head>
         <title>{t("ComfyUI Registry")}</title>
         <meta name="description" content={t("Discover and install ComfyUI custom nodes.")} />
-        <link rel="icon" href="/favicon.ico" />
+        <link rel="icon" href={`${router.basePath}/favicon.ico`} />
         <ThemeModeScript />
       </Head>
       <Container>

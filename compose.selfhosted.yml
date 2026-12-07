@@ -1,0 +1,20 @@
+name: comfy-registry-web
+
+services:
+  web:
+    image: ${REGISTRY_WEB_IMAGE:-registry-web:local}
+    build:
+      dockerfile: Dockerfile.selfhosted
+      args:
+        NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL:?Set the public Registry API URL}
+        NEXT_PUBLIC_REGISTRY_BASE_PATH: ${NEXT_PUBLIC_REGISTRY_BASE_PATH:-/ui}
+    restart: unless-stopped
+    environment:
+      REGISTRY_WEB_PATH: ${NEXT_PUBLIC_REGISTRY_BASE_PATH:-/ui}
+    ports:
+      - "127.0.0.1:${REGISTRY_WEB_PORT:-18085}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000'+process.env.REGISTRY_WEB_PATH+'/publish').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
