@@ -10,8 +10,8 @@ const NodeView = () => {
   const { t } = useNextTranslation();
 
   return (
-    <div className="p-4">
-      <div className="py-4">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-12">
+      <div className="py-5 sm:py-6">
         <Breadcrumb>
           <Breadcrumb.Item
             href="/"
@@ -20,11 +20,11 @@ const NodeView = () => {
               e.preventDefault();
               router.push("/");
             }}
-            className="dark"
+            className="shrink-0 whitespace-nowrap dark"
           >
             {t("Home")}
           </Breadcrumb.Item>
-          <Breadcrumb.Item className="dark">{t("All Nodes")}</Breadcrumb.Item>
+          <Breadcrumb.Item className="shrink-0 whitespace-nowrap dark">{t("All Nodes")}</Breadcrumb.Item>
           <Breadcrumb.Item className="min-w-0 dark text-blue-500 [&>span]:min-w-0 [&>svg]:shrink-0">
             <bdi className="min-w-0 [overflow-wrap:anywhere]">{nodeId as string}</bdi>
           </Breadcrumb.Item>

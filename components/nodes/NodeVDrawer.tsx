@@ -1,71 +1,94 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Spinner } from "flowbite-react";
-import React, { useState } from "react";
+import { Modal, Spinner } from "flowbite-react";
+import { useState } from "react";
+import { HiOutlineDownload, HiOutlineTrash } from "react-icons/hi";
 import { toast } from "react-toastify";
 import analytic from "src/analytic/analytic";
 import { INVALIDATE_CACHE_OPTION, shouldInvalidate } from "@/components/cache-control";
-import { NodeVersion, useGetNodeVersion, useUpdateNodeVersion } from "@/src/api/generated";
+import { useGetNodeVersion, useUpdateNodeVersion } from "@/src/api/generated";
 import { useNextTranslation } from "@/src/hooks/i18n";
-import { FormatRelativeDate } from "./NodeDetails";
 import { NodeVersionDeleteModal } from "./NodeVersionDeleteModal";
 
-type NodeVDrawerProps = {
-  isDrawerOpen: boolean;
-  toggleDrawer: () => void;
-  publisherId?: string; // Means don't deprecate version.
+export function VersionReleaseDate({ date, className }: { date: string; className?: string }) {
+  const { currentLanguage } = useNextTranslation();
+  const timestamp = new Date(date);
+  if (!Number.isFinite(timestamp.getTime())) return null;
+
+  return (
+    <time dateTime={date} className={className}>
+      {new Intl.DateTimeFormat(currentLanguage, { dateStyle: "medium", timeStyle: "short" }).format(
+        timestamp,
+      )}
+    </time>
+  );
+}
+
+type NodeVersionDialogProps = {
+  onClose: () => void;
+  publisherId?: string;
   canEdit?: boolean;
-  onUpdate: (version: NodeVersion) => void;
+  onUpdate: () => void;
   nodeId: string;
   versionNumber: string;
 };
 
-const NodeVDrawer: React.FC<NodeVDrawerProps> = ({
+const dialogTheme = {
+  root: {
+    base: "fixed inset-0 z-50 overflow-y-auto overflow-x-hidden",
+    show: { on: "flex bg-black/55 backdrop-blur-[2px]" },
+  },
+  content: {
+    base: "relative w-full p-4",
+    inner:
+      "relative flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl bg-gray-900 shadow-2xl ring-1 ring-gray-700",
+  },
+  header: {
+    base: "flex items-start justify-between gap-3 px-5 pt-5 sm:px-6 sm:pt-6",
+    title: "min-w-0 pt-1 text-lg font-semibold text-gray-100 [overflow-wrap:anywhere]",
+    close: {
+      base: "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-800 hover:text-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400",
+    },
+  },
+  body: { base: "min-h-0 overflow-y-auto px-5 pb-5 pt-2 sm:px-6 sm:pb-6" },
+};
+
+export default function NodeVersionDialog({
   publisherId,
   nodeId,
   versionNumber,
-  isDrawerOpen,
-  toggleDrawer,
+  onClose,
   onUpdate,
   canEdit = false,
-}) => {
+}: NodeVersionDialogProps) {
   const { t } = useNextTranslation();
-  const { data: version, isLoading, refetch } = useGetNodeVersion(nodeId, versionNumber);
-
-  const isVersionAvailable = version && !version.deprecated;
+  const { data: version, isLoading, isError, refetch } = useGetNodeVersion(nodeId, versionNumber);
   const updateNodeVersionMutation = useUpdateNodeVersion();
   const queryClient = useQueryClient();
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const canManageVersion = canEdit && !!publisherId && !!version?.id;
+  const changelog = version?.changelog?.trim();
 
   const handleToggleDeprecate = () => {
-    if (!version || !version.id) {
-      toast.error(t("Version not found"));
-      return;
-    }
-    if (!publisherId) {
-      toast.error(t("Cannot Update"));
-      return;
-    }
+    if (!version?.id || !publisherId) return;
+
     analytic.track("Deprecate Node Version", {
       version: version.version,
-      publisherId: publisherId,
-      nodeId: nodeId,
+      publisherId,
+      nodeId,
     });
 
     updateNodeVersionMutation.mutate(
       {
         versionId: version.id,
-        publisherId: publisherId,
-        nodeId: nodeId,
-        data: {
-          deprecated: !version.deprecated,
-        },
+        publisherId,
+        nodeId,
+        data: { deprecated: !version.deprecated },
       },
       {
-        onError: (error) => {
+        onError: () => {
           toast.error(t("Could not update version. Please try again."));
         },
-        onSuccess: (version) => {
-          // Cache-busting invalidation for cached endpoints
+        onSuccess: () => {
           queryClient.fetchQuery(
             shouldInvalidate.getListNodeVersionsQueryOptions(
               nodeId,
@@ -73,147 +96,112 @@ const NodeVDrawer: React.FC<NodeVDrawerProps> = ({
               INVALIDATE_CACHE_OPTION,
             ),
           );
-
           toast.success(t("Version updated successfully"));
-          onUpdate(version);
+          onUpdate();
           refetch();
         },
       },
     );
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Spinner className="" />
-      </div>
-    );
-  }
-
-  if (!version || !version.id) {
-    return null;
-  }
-
   return (
     <>
-      <div
-        id="drawer-create-product-default"
-        className={`fixed top-0 right-0 z-40 w-full max-w-2xl h-screen py-20 px-12 overflow-y-auto transition-transform ${
-          isDrawerOpen ? "translate-x-0" : "translate-x-full"
-        } bg-gray-800`}
-        aria-labelledby="drawer-label"
-        aria-hidden={!isDrawerOpen}
-      >
-        <div>
-          <button
-            type="button"
-            onClick={toggleDrawer}
-            aria-controls="drawer-create-product-default"
-            className="text-white bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm p-1.5 absolute top-2.5 right-2.5 inline-flex items-center dark:hover:bg-gray-600 dark:hover:text-white"
-          >
-            <svg
-              aria-hidden="true"
-              className="w-5 h-5"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                fillRule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clipRule="evenodd"
-              ></path>
-            </svg>
-          </button>
-        </div>
-        <div>
-          {/* <h5
-                        id="drawer-label"
-                        className="inline-flex items-center mb-6 text-xl font-semibold text-white "
-                    >
-                        {version ? version.version : ''}{' '}
-                        <div className="ml-1">
-                            <NodeVersionStatusBadge status={version?.status} />
-                        </div>
-                    </h5> */}
-
-          {version?.createdAt && (
-            <p className="text-gray-400">
-              {t("Released")} <FormatRelativeDate date={version.createdAt} />
+      <Modal show={!isDeleteModalOpen} size="lg" dismissible onClose={onClose} theme={dialogTheme}>
+        <Modal.Header as="h2">
+          {t("Version")} <bdi className="font-mono">{versionNumber}</bdi>
+        </Modal.Header>
+        <Modal.Body>
+          {isLoading ? (
+            <p role="status" className="flex items-center gap-2 py-3 text-sm text-gray-400">
+              <Spinner size="sm" aria-hidden="true" />
+              {t("Loading...")}
             </p>
+          ) : isError || !version ? (
+            <p role="status" className="py-3 text-sm text-gray-300">
+              {isError
+                ? t("An unexpected error occurred. Please try again later.")
+                : t("Version not found")}
+            </p>
+          ) : (
+            <>
+              {version.createdAt && (
+                <p className="text-sm text-gray-400">
+                  {t("Released")} <VersionReleaseDate date={version.createdAt} />
+                </p>
+              )}
+
+              {changelog && (
+                <section className="mt-5 rounded-xl bg-gray-800/75 px-4 py-3.5">
+                  <h3 className="mb-1.5 text-sm font-semibold text-gray-100">{t("Updates")}</h3>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-300 [overflow-wrap:anywhere]">
+                    {changelog}
+                  </p>
+                </section>
+              )}
+
+              {canManageVersion && (
+                <label className="mt-5 flex cursor-pointer items-start gap-3 text-gray-200">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 shrink-0 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-500"
+                    checked={!!version.deprecated}
+                    disabled={updateNodeVersionMutation.isPending}
+                    onChange={handleToggleDeprecate}
+                  />
+                  <span className="grid gap-1 text-sm">
+                    {t("Deprecate version")}
+                    <span className="text-xs text-gray-400">
+                      {t("Users will see a warning prompting them to use another version.")}
+                    </span>
+                  </span>
+                </label>
+              )}
+
+              {(version.downloadUrl || canManageVersion) && (
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  {version.downloadUrl && (
+                    <a
+                      href={version.downloadUrl}
+                      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+                      onClick={() =>
+                        analytic.track("Download Node Version", {
+                          version: version.version,
+                          publisherId,
+                          nodeId,
+                        })
+                      }
+                    >
+                      <HiOutlineDownload className="size-4 shrink-0" aria-hidden="true" />
+                      {t("Download Version {{version}}", {
+                        version: version.version ?? versionNumber,
+                      })}
+                    </a>
+                  )}
+                  {canManageVersion && (
+                    <button
+                      type="button"
+                      className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-300 transition-colors hover:bg-red-900/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-300"
+                      onClick={() => setIsDeleteModalOpen(true)}
+                    >
+                      <HiOutlineTrash className="size-4 shrink-0" aria-hidden="true" />
+                      {t("Delete Version")}
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
-
-          <div className="flex gap-4">
-            {version?.downloadUrl && (
-              <Button
-                className="flex-shrink-0 px-4 text-white bg-blue-500 rounded whitespace-nowrap text-[16px] mt-5"
-                onClick={() => {
-                  analytic.track("Download Node Version", {
-                    version: version.version,
-                    publisherId: publisherId,
-                    nodeId: nodeId,
-                  });
-                }}
-              >
-                <a href={version.downloadUrl}>
-                  {t("Download Version {{version}}", {
-                    version: version.version,
-                  })}
-                </a>
-              </Button>
-            )}
-            {canEdit && (
-              <Button
-                className="flex-shrink-0 px-4 text-white bg-red-600 rounded whitespace-nowrap text-[16px] mt-5"
-                onClick={() => setIsDeleteModalOpen(true)}
-              >
-                {t("Delete Version")}
-              </Button>
-            )}
-          </div>
-          <hr className="h-px my-8 bg-gray-700 border-0"></hr>
-
-          <div className="space-y-4">
-            {version && (
-              <div>
-                <h2 className="font-bold">{t("Updates")}</h2>
-                <p>{version.changelog}</p>
-              </div>
-            )}
-          </div>
-          <hr className="h-px my-8 bg-gray-700 border-0"></hr>
-        </div>
-
-        {canEdit && (
-          <div className="flex items-center py-4 rounded-lg">
-            <label className="inline-flex items-center mb-5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={!isVersionAvailable}
-                className="sr-only peer"
-                onClick={handleToggleDeprecate}
-              />
-              <div className=" mt-[10px] relative w-11 h-6 bg-gray-600 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-gray-400 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-            </label>
-
-            <div className="ml-2 text-white">
-              <p className="font-semibold">{t("Deprecate version")}</p>
-              <p className="text-xs text-gray-400">
-                {t("Users will see a warning prompting them to use another version.")}
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-      <NodeVersionDeleteModal
-        openDeleteModal={isDeleteModalOpen}
-        onCloseDeleteModal={() => setIsDeleteModalOpen(false)}
-        nodeId={nodeId}
-        versionId={version.id}
-        publisherId={publisherId as string}
-      />
+        </Modal.Body>
+      </Modal>
+      {isDeleteModalOpen && version?.id && publisherId && (
+        <NodeVersionDeleteModal
+          openDeleteModal
+          onCloseDeleteModal={() => setIsDeleteModalOpen(false)}
+          nodeId={nodeId}
+          versionId={version.id}
+          publisherId={publisherId}
+        />
+      )}
     </>
   );
-};
-
-export default NodeVDrawer;
+}

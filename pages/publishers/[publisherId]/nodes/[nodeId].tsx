@@ -12,8 +12,8 @@ const NodeView = () => {
   const { t } = useNextTranslation();
 
   return (
-    <div className="p-4">
-      <Breadcrumb className="py-4">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-12">
+      <Breadcrumb className="py-5 sm:py-6">
         <Breadcrumb.Item
           href="/"
           icon={HiHome}
@@ -21,7 +21,7 @@ const NodeView = () => {
             e.preventDefault();
             router.push("/");
           }}
-          className="dark"
+          className="shrink-0 whitespace-nowrap dark"
         >
           {t("Home")}
         </Breadcrumb.Item>
@@ -31,9 +31,9 @@ const NodeView = () => {
             e.preventDefault();
             router.push(`/publishers/${publisherId}`);
           }}
-          className="dark"
+          className="min-w-0 dark [&>a]:min-w-0 [&>svg]:shrink-0"
         >
-          {publisher?.name || publisherId}
+          <bdi className="[overflow-wrap:anywhere]">{publisher?.name || publisherId}</bdi>
         </Breadcrumb.Item>
         <Breadcrumb.Item className="min-w-0 text-blue-500 [&>span]:min-w-0 [&>svg]:shrink-0">
           <bdi className="min-w-0 [overflow-wrap:anywhere]">{nodeId as string}</bdi>
