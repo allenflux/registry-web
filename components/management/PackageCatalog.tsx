@@ -22,11 +22,12 @@ import {
   useListNodeVersions,
   useSearchNodes,
 } from "@/src/api/generated";
+import { useNextTranslation } from "@/src/hooks/i18n";
 import { managementRequest, managementSessionKey } from "@/src/hooks/useManagementSession";
 
 const pageSize = 20;
 const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
-const iconButton = `inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`;
+const iconButton = "registry-control registry-secondary-action inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 disabled:cursor-not-allowed disabled:opacity-40";
 
 type Package = Node & { id: string };
 type DeleteTarget = {
@@ -35,15 +36,16 @@ type DeleteTarget = {
   version?: string;
 };
 
-const versionLabels: Record<NodeVersionStatus, string> = {
-  NodeVersionStatusActive: "已发布",
-  NodeVersionStatusBanned: "已封禁",
-  NodeVersionStatusDeleted: "已删除",
-  NodeVersionStatusPending: "待处理",
-  NodeVersionStatusFlagged: "待审核",
+const versionLabelKeys: Record<NodeVersionStatus, string> = {
+  NodeVersionStatusActive: "status.published",
+  NodeVersionStatusBanned: "status.banned",
+  NodeVersionStatusDeleted: "status.deleted",
+  NodeVersionStatusPending: "status.pending",
+  NodeVersionStatusFlagged: "status.review",
 };
 
 export default function PackageCatalog() {
+  const { t } = useNextTranslation("management");
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -51,7 +53,7 @@ export default function PackageCatalog() {
   const [includeBanned, setIncludeBanned] = useState(false);
   const [expanded, setExpanded] = useState<string>();
   const [confirmation, setConfirmation] = useState<DeleteTarget>();
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<DeleteTarget>();
   const dialog = useRef<HTMLDialogElement>(null);
   const catalog = useSearchNodes({
     page,
@@ -79,7 +81,7 @@ export default function PackageCatalog() {
     },
     onSuccess: async (_, target) => {
       setConfirmation(undefined);
-      setNotice(target.version ? `已删除 ${target.nodeId} 的 ${target.version} 版本。` : `已从目录移除 ${target.nodeId}。`);
+      setNotice(target);
       if (!target.version) setExpanded(undefined);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getSearchNodesQueryKey() }),
@@ -109,12 +111,12 @@ export default function PackageCatalog() {
     setSearch(draft.trim());
     setPage(1);
     setExpanded(undefined);
-    setNotice("");
+    setNotice(undefined);
   }
 
   function confirmDeletion(target: DeleteTarget) {
     deletion.reset();
-    setNotice("");
+    setNotice(undefined);
     setConfirmation(target);
   }
 
@@ -123,46 +125,46 @@ export default function PackageCatalog() {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-gray-800 p-4 sm:p-5">
         <form onSubmit={submitSearch} className="flex w-full max-w-lg gap-2 sm:flex-1">
           <label className="relative min-w-0 flex-1">
-            <span className="sr-only">搜索节点包</span>
-            <FiSearch aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <span className="sr-only">{t("catalog.searchLabel")}</span>
+            <FiSearch aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="search"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               maxLength={200}
-              placeholder="按包名、ID、描述或作者搜索"
-              className="h-10 w-full rounded-lg border border-gray-700 bg-gray-800 pl-9 pr-3 text-sm text-white placeholder:text-gray-500 focus:border-blue-400 focus:ring-blue-400"
+              placeholder={t("catalog.searchPlaceholder")}
+              className="h-10 w-full rounded-lg border border-gray-700 bg-gray-800 ps-9 pe-3 text-sm text-white placeholder:text-gray-500 focus:border-blue-400 focus:ring-blue-400"
             />
           </label>
           <button
             type="submit"
             className={`h-10 rounded-lg border border-gray-700 px-3.5 text-sm font-medium text-gray-200 hover:bg-gray-800 ${focusRing}`}
           >
-            搜索
+            {t("common.search")}
           </button>
         </form>
         <label className="flex h-10 cursor-pointer items-center gap-2 text-sm text-gray-300">
           <input
             type="checkbox"
-            checked={includeBanned}
             className="rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-blue-400"
+            checked={includeBanned}
             onChange={(event) => {
               setIncludeBanned(event.currentTarget.checked);
               setPage(1);
               setExpanded(undefined);
             }}
           />
-          显示已封禁
+          {t("catalog.showBanned")}
         </label>
       </div>
 
-      {notice && <p role="status" className="border-b border-gray-800 bg-green-950/40 px-5 py-3 text-sm text-green-300">{notice}</p>}
-      {catalog.isPending && <p className="p-6 text-sm text-gray-400" role="status">正在加载节点包…</p>}
+      {notice && <p role="status" className="border-b border-gray-800 bg-green-950/40 px-5 py-3 text-sm text-green-300">{t(notice.version ? "catalog.deletedVersion" : "catalog.removedPackage", { name: notice.nodeId, version: notice.version })}</p>}
+      {catalog.isPending && <p className="p-6 text-sm text-gray-400" role="status">{t("catalog.loading")}</p>}
       {catalog.isError && (
         <div className="flex flex-wrap items-center gap-4 p-6">
-          <p className="text-sm text-red-300" role="alert">节点包加载失败。</p>
+          <p className="text-sm text-red-300" role="alert">{t("catalog.loadFailed")}</p>
           <button type="button" className={`text-sm font-medium text-blue-400 hover:text-blue-300 ${focusRing}`} onClick={() => void catalog.refetch()}>
-            重试
+            {t("common.retry")}
           </button>
         </div>
       )}
@@ -183,32 +185,32 @@ export default function PackageCatalog() {
           ) : (
             <div className="flex flex-col items-center px-4 py-14 text-center">
               <FiBox aria-hidden="true" className="mb-3 h-7 w-7 text-gray-500" />
-              <p className="text-sm font-medium text-gray-200">{search ? "没有找到匹配的节点包" : "当前没有节点包"}</p>
+              <p className="text-sm font-medium text-gray-200">{t(search ? "catalog.noMatches" : "catalog.empty")}</p>
               {search ? (
                 <button
                   type="button"
                   className={`mt-3 text-sm text-blue-400 hover:text-blue-300 ${focusRing}`}
                   onClick={() => { setDraft(""); setSearch(""); setPage(1); }}
                 >
-                  清空搜索
+                  {t("catalog.clearSearch")}
                 </button>
               ) : (
-                <Link href="/publish" className={`mt-3 text-sm text-blue-400 hover:text-blue-300 ${focusRing}`}>发布节点</Link>
+                <Link href="/publish" className={`mt-3 text-sm text-blue-400 hover:text-blue-300 ${focusRing}`}>{t("common.publish")}</Link>
               )}
             </div>
           )}
           <div className="flex items-center justify-between gap-3 border-t border-gray-800 px-4 py-3.5 text-sm text-gray-400 sm:px-5">
-            <span>共 {catalog.data?.total ?? packages.length} 个节点包</span>
+            <span>{t("catalog.count", { count: catalog.data?.total ?? packages.length })}</span>
             {totalPages > 1 && (
-              <nav aria-label="节点包分页" className="flex items-center gap-2">
-                <button type="button" aria-label="上一页" className={iconButton} disabled={page <= 1}
+              <nav aria-label={t("catalog.pagination")} className="flex items-center gap-2">
+                <button type="button" aria-label={t("catalog.previousPage")} className={iconButton} disabled={page <= 1}
                   onClick={() => { setPage(page - 1); setExpanded(undefined); }}>
-                  <FiChevronLeft aria-hidden="true" className="h-5 w-5" />
+                  <FiChevronLeft aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />
                 </button>
-                <span className="tabular-nums">{page} / {totalPages}</span>
-                <button type="button" aria-label="下一页" className={iconButton} disabled={page >= totalPages}
+                <span className="tabular-nums">{t("catalog.pageIndicator", { page, total: totalPages })}</span>
+                <button type="button" aria-label={t("catalog.nextPage")} className={iconButton} disabled={page >= totalPages}
                   onClick={() => { setPage(page + 1); setExpanded(undefined); }}>
-                  <FiChevronRight aria-hidden="true" className="h-5 w-5" />
+                  <FiChevronRight aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />
                 </button>
               </nav>
             )}
@@ -227,25 +229,23 @@ export default function PackageCatalog() {
       >
         {confirmation && (
           <div>
-            <h2 id="delete-title" className="text-lg font-semibold">{confirmation.version ? "删除版本" : "删除节点包"}</h2>
+            <h2 id="delete-title" className="text-lg font-semibold">{t(confirmation.version ? "catalog.deleteVersion" : "catalog.deletePackage")}</h2>
             <p className="mt-3 break-words text-sm leading-relaxed text-gray-300">
-              <strong className="font-medium text-gray-100">
-                {confirmation.title}{confirmation.version ? `@${confirmation.version}` : ""}
-              </strong>
-              {confirmation.version ? " 将无法通过 Registry 安装接口继续安装。" : " 将从公开目录移除，现有版本也将停止接受新的安装。"}
-              已保存的 ZIP 会保留。
+              {t(confirmation.version ? "catalog.versionDeleteDescription" : "catalog.packageDeleteDescription", {
+                package: confirmation.version ? `${confirmation.title}@${confirmation.version}` : confirmation.title,
+              })}
             </p>
             {deletion.isError && <p className="mt-3 text-sm text-red-300" role="alert">
-              {deletion.error instanceof Error ? deletion.error.message : "删除失败，请重试。"}
+              {t("catalog.deleteFailed")}
             </p>}
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 disabled={deletion.isPending}
                 onClick={() => setConfirmation(undefined)}
                 className={`rounded-lg border border-gray-700 px-4 py-2 text-sm font-medium hover:bg-gray-800 disabled:opacity-50 ${focusRing}`}
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -253,7 +253,7 @@ export default function PackageCatalog() {
                 onClick={() => deletion.mutate(confirmation)}
                 className={`rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-50 ${focusRing}`}
               >
-                {deletion.isPending ? "正在删除…" : "确认删除"}
+                {t(deletion.isPending ? "catalog.deleting" : "catalog.confirmDelete")}
               </button>
             </div>
           </div>
@@ -269,9 +269,13 @@ function PackageRow({ node, expanded, onToggle, onDelete }: {
   onToggle: () => void;
   onDelete: (target: DeleteTarget) => void;
 }) {
+  const { t } = useNextTranslation("management");
   const title = node.name || node.id;
   const deleted = node.status === NodeStatus.NodeStatusDeleted;
   const banned = node.status === NodeStatus.NodeStatusBanned;
+  const metadata = [title !== node.id ? node.id : null, node.publisher?.id, node.latest_version?.version]
+    .filter(Boolean)
+    .join(" · ");
   const versions = useListNodeVersions(node.id, undefined, { query: { enabled: expanded } });
   const releaseRows = (versions.data ?? []).flatMap((version) =>
     version.version ? [{ ...version, version: version.version }] : [],
@@ -285,62 +289,65 @@ function PackageRow({ node, expanded, onToggle, onDelete }: {
         </div>
         <div className="min-w-0 flex-1">
           {deleted || banned ? (
-            <h2 className="break-words text-sm font-semibold text-gray-200">{title}</h2>
+            <h2 className="break-words text-sm font-semibold text-gray-200"><bdi>{title}</bdi></h2>
           ) : (
             <h2 className="text-sm font-semibold">
-              <Link href={`/nodes/${encodeURIComponent(node.id)}`} className={`break-words text-gray-100 hover:text-blue-300 ${focusRing}`}>{title}</Link>
+              <Link href={`/nodes/${encodeURIComponent(node.id)}`} className={`break-words text-gray-100 hover:text-blue-300 ${focusRing}`}><bdi>{title}</bdi></Link>
             </h2>
           )}
-          <p className="mt-1 break-words text-xs text-gray-400">
-            {node.id}
-            {node.publisher?.id && <span> · {node.publisher.id}</span>}
-            {node.latest_version?.version && <span> · {node.latest_version.version}</span>}
-          </p>
+          {metadata && <p className="mt-1 break-words text-xs text-gray-400"><bdi>{metadata}</bdi></p>}
         </div>
-        {(deleted || banned) && <span className="text-xs text-amber-300">{deleted ? "已删除" : "已封禁"}</span>}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={`${expanded ? "收起" : "展开"} ${node.id} 的版本`}
-          onClick={onToggle}
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gray-700 px-2.5 text-sm text-gray-200 hover:bg-gray-800 ${focusRing}`}
-        >
-          版本
-          <FiChevronDown aria-hidden="true" className={`h-4 w-4 ${expanded ? "rotate-180" : ""}`} />
-        </button>
-        <button
-          type="button"
-          aria-label={`删除节点包 ${node.id}`}
-          title={`删除节点包 ${node.id}`}
-          disabled={deleted}
-          onClick={() => onDelete({ nodeId: node.id, title })}
-          className={`${iconButton} shrink-0 hover:border-red-800 hover:bg-red-950 hover:text-red-300`}
-        >
-          <FiTrash2 aria-hidden="true" className="h-4 w-4" />
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-3 sm:gap-4">
+          {(deleted || banned) && <span className="text-xs text-amber-300">{t(deleted ? "status.deleted" : "status.banned")}</span>}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={t(expanded ? "catalog.hideVersions" : "catalog.showVersions", { name: node.id })}
+            onClick={onToggle}
+            className="registry-control registry-secondary-action inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm text-gray-200"
+          >
+            {t("common.versions")}
+            <FiChevronDown aria-hidden="true" className={`h-4 w-4 ${expanded ? "rotate-180" : ""}`} />
+          </button>
+          <button
+            type="button"
+            aria-label={t("catalog.deletePackageLabel", { name: node.id })}
+            title={t("catalog.deletePackageLabel", { name: node.id })}
+            disabled={deleted}
+            onClick={() => onDelete({ nodeId: node.id, title })}
+            className={`${iconButton} registry-delete-action shrink-0`}
+          >
+            <FiTrash2 aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
       </div>
       {expanded && (
-        <div className="border-t border-gray-800/80 bg-black/10 px-4 py-3 sm:pl-[73px] sm:pr-5">
-          {versions.isPending && <p className="py-2 text-sm text-gray-400" role="status">正在加载版本…</p>}
-          {versions.isError && <p className="py-2 text-sm text-red-300" role="alert">版本加载失败，<button
+        <div className="border-t border-gray-800/80 bg-black/10 px-4 py-3 sm:ps-[73px] sm:pe-5">
+          {versions.isPending && <p className="py-2 text-sm text-gray-400" role="status">{t("catalog.loadingVersions")}</p>}
+          {versions.isError && <p className="py-2 text-sm text-red-300" role="alert">
+            {t("catalog.versionsFailed")}{" "}<button
             type="button"
             className={`font-medium text-blue-400 hover:text-blue-300 ${focusRing}`}
             onClick={() => void versions.refetch()}
-          >重试</button>。</p>}
+          >{t("common.retry")}</button></p>}
           {versions.isSuccess && (releaseRows.length ? (
             <ul className="m-0 list-none divide-y divide-gray-800 p-0">
               {releaseRows.map((version) => (
                 <li key={version.version} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span className="min-w-0 break-all font-mono text-gray-200">{version.version}</span>
+                  <bdi dir="ltr" className="min-w-0 break-all font-mono text-gray-200">{version.version}</bdi>
                   <div className="flex shrink-0 items-center gap-3">
-                    {version.status && <span className="text-xs text-gray-400">{versionLabels[version.status] ?? "未知状态"}</span>}
+                    {version.status && (
+                      <span className="registry-version-status" data-status={version.status}>
+                        {t(versionLabelKeys[version.status] ?? "status.unknown")}
+                      </span>
+                    )}
                     <button
                       type="button"
-                      aria-label={`删除 ${node.id} 的 ${version.version} 版本`}
-                      title={`删除版本 ${version.version}`}
+                      aria-label={t("catalog.deleteVersionLabel", { name: node.id, version: version.version })}
+                      title={t("catalog.deleteVersionLabel", { name: node.id, version: version.version })}
                       disabled={deleted || version.status === NodeVersionStatus.NodeVersionStatusDeleted}
                       onClick={() => onDelete({ nodeId: node.id, title, version: version.version })}
-                      className={`${iconButton} hover:border-red-800 hover:bg-red-950 hover:text-red-300`}
+                      className={`${iconButton} registry-delete-action`}
                     >
                       <FiTrash2 aria-hidden="true" className="h-4 w-4" />
                     </button>
@@ -348,7 +355,7 @@ function PackageRow({ node, expanded, onToggle, onDelete }: {
                 </li>
               ))}
             </ul>
-          ) : <p className="py-2 text-sm text-gray-400">暂时没有版本。</p>)}
+          ) : <p className="py-2 text-sm text-gray-400">{t("catalog.noVersions")}</p>)}
         </div>
       )}
     </li>

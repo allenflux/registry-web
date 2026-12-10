@@ -6,24 +6,24 @@ const sessionPath = "/selfhosted/admin/session";
 
 type Session = { authenticated: boolean; enabled: boolean };
 
-class ManagementError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
+export class ManagementError extends Error {
+  constructor(readonly status: number) {
+    super(`Management request failed (HTTP ${status})`);
     this.name = "ManagementError";
   }
 }
 
 export async function managementRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  if (!REGISTRY_SELF_HOSTED) throw new Error("当前站点未启用私库管理。");
+  if (!REGISTRY_SELF_HOSTED) throw new Error("Self-hosted management is disabled");
 
   const origin = window.location.origin;
   const backend = new URL(process.env.NEXT_PUBLIC_BACKEND_URL || "/", origin);
   if (backend.origin !== origin || backend.username || backend.password) {
-    throw new Error("管理页面和 Registry API 需要使用同一个来源。");
+    throw new Error("Management requests require a same-origin Registry API");
   }
 
   const url = new URL(path, origin);
-  if (url.origin !== origin) throw new Error("无效的 Registry API 路径。");
+  if (url.origin !== origin) throw new Error("Management request URL is not same-origin");
 
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -35,11 +35,7 @@ export async function managementRequest<T>(path: string, init?: RequestInit): Pr
     redirect: "error",
   });
 
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const message = typeof body?.message === "string" ? body.message : undefined;
-    throw new ManagementError(response.status, message ?? `Registry 请求失败（HTTP ${response.status}）。`);
-  }
+  if (!response.ok) throw new ManagementError(response.status);
 
   if (response.status === 204) return undefined as T;
   return response.json();

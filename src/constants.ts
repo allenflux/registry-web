@@ -1,5 +1,7 @@
 export const INSTANT_SEARCH_INDEX_NAME = "nodes_index";
 export const REGISTRY_SELF_HOSTED = process.env.NEXT_PUBLIC_REGISTRY_SELF_HOSTED === "true";
+export const NODE_UPLOAD_GUIDE_URL =
+  "https://fluxa0223.atlassian.net/wiki/external/YmI1NGYyMTYwOWUwNGU1NThkNjJmMDYzZjAxNzA4ZGI";
 export const INSTANT_SEARCH_QUERY_SUGGESTIONS = "nodes_index_query_suggestions";
 export const INSTANT_SEARCH_HIERARCHICAL_ATTRIBUTES = [
   "hierarchicalCategories.lvl0",

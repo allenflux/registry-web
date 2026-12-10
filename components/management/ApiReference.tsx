@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FiChevronDown, FiExternalLink, FiSearch } from "react-icons/fi";
+import { useNextTranslation } from "@/src/hooks/i18n";
 
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
 type Method = (typeof methods)[number];
@@ -32,24 +33,26 @@ type Endpoint = Operation & {
   authorization: string;
 };
 
-const supplementalEndpoints: Endpoint[] = [
-  { method: "GET", path: "/health", summary: "检查服务是否可用", authorization: "公开" },
-  { method: "GET", path: "/openapi", summary: "读取服务的 OpenAPI 定义", authorization: "公开" },
-  { method: "GET", path: "/artifacts/{object}", summary: "下载自托管 ZIP", authorization: "公开制品地址" },
-  { method: "HEAD", path: "/artifacts/{object}", summary: "检查自托管 ZIP 和摘要", authorization: "公开制品地址" },
-  { method: "PUT", path: "/artifacts/{object}", summary: "上传待发布的 ZIP", authorization: "限时上传签名" },
+type Translate = (key: string) => string;
+
+const supplementalEndpoints = (t: Translate): Endpoint[] => [
+  { method: "GET", path: "/health", summary: t("api.health"), authorization: t("api.public") },
+  { method: "GET", path: "/openapi", summary: t("api.openapi"), authorization: t("api.public") },
+  { method: "GET", path: "/artifacts/{object}", summary: t("api.downloadArtifact"), authorization: t("api.publicArtifact") },
+  { method: "HEAD", path: "/artifacts/{object}", summary: t("api.inspectArtifact"), authorization: t("api.publicArtifact") },
+  { method: "PUT", path: "/artifacts/{object}", summary: t("api.uploadArtifact"), authorization: t("api.uploadSignature") },
   {
     method: "GET",
     path: "/selfhosted/admin/session",
-    summary: "检查登录状态",
-    authorization: "可选管理员会话",
-    responses: { "200": { description: "返回 authenticated 和 enabled" } },
+    summary: t("api.checkSession"),
+    authorization: t("api.optionalSession"),
+    responses: { "200": { description: t("api.sessionFlags") } },
   },
   {
     method: "POST",
     path: "/selfhosted/admin/session",
-    summary: "登录自托管管理页",
-    authorization: "部署配置的管理员凭据",
+    summary: t("api.signIn"),
+    authorization: t("api.adminCredential"),
     requestBody: {
       required: true,
       content: {
@@ -63,26 +66,26 @@ const supplementalEndpoints: Endpoint[] = [
       },
     },
     responses: {
-      "200": { description: "设置管理员会话 Cookie" },
-      "401": { description: "凭据无效" },
-      "429": { description: "登录频率或会话数已达上限" },
+      "200": { description: t("api.setSession") },
+      "401": { description: t("api.invalidCredential") },
+      "429": { description: t("api.loginLimit") },
     },
   },
   {
     method: "DELETE",
     path: "/selfhosted/admin/session",
-    summary: "退出自托管管理页",
-    authorization: "管理员会话",
-    responses: { "204": { description: "撤销会话并清除 Cookie" } },
+    summary: t("api.signOut"),
+    authorization: t("api.adminSession"),
+    responses: { "204": { description: t("api.clearSession") } },
   },
   {
     method: "POST",
     path: "/selfhosted/admin/publishers/{publisherId}/nodes/{nodeId}/versions",
-    summary: "登记自托管 ZIP 版本并返回签名上传地址",
-    authorization: "管理员会话",
+    summary: t("api.registerArtifact"),
+    authorization: t("api.adminSession"),
     parameters: [
-      { name: "publisherId", in: "path", required: true, description: "发布者 ID" },
-      { name: "nodeId", in: "path", required: true, description: "节点包 ID" },
+      { name: "publisherId", in: "path", required: true, description: t("common.publisherId") },
+      { name: "nodeId", in: "path", required: true, description: t("common.packageId") },
     ],
     requestBody: {
       required: true,
@@ -99,31 +102,31 @@ const supplementalEndpoints: Endpoint[] = [
         },
       },
     },
-    responses: { "201": { description: "返回已登记的版本和 signedUrl" } },
+    responses: { "201": { description: t("api.registeredArtifact") } },
   },
   {
     method: "DELETE",
     path: "/selfhosted/admin/nodes/{nodeId}",
-    summary: "下架自托管节点包",
-    authorization: "管理员会话",
-    parameters: [{ name: "nodeId", in: "path", required: true, description: "节点包 ID" }],
+    summary: t("api.unlistPackage"),
+    authorization: t("api.adminSession"),
+    parameters: [{ name: "nodeId", in: "path", required: true, description: t("common.packageId") }],
     responses: {
-      "204": { description: "节点包已下架" },
-      "404": { description: "找不到节点包" },
+      "204": { description: t("api.packageUnlisted") },
+      "404": { description: t("api.packageNotFound") },
     },
   },
   {
     method: "DELETE",
     path: "/selfhosted/admin/nodes/{nodeId}/versions/{version}",
-    summary: "下架自托管节点包的指定版本",
-    authorization: "管理员会话",
+    summary: t("api.unlistVersion"),
+    authorization: t("api.adminSession"),
     parameters: [
-      { name: "nodeId", in: "path", required: true, description: "节点包 ID" },
-      { name: "version", in: "path", required: true, description: "版本号" },
+      { name: "nodeId", in: "path", required: true, description: t("common.packageId") },
+      { name: "version", in: "path", required: true, description: t("common.version") },
     ],
     responses: {
-      "204": { description: "版本已下架" },
-      "404": { description: "找不到指定节点包的该版本" },
+      "204": { description: t("api.versionUnlisted") },
+      "404": { description: t("api.versionNotFound") },
     },
   },
 ];
@@ -135,26 +138,16 @@ const serviceAccountPaths = new Set([
   "/nodes/{nodeId}/versions/{version}/comfy-nodes",
 ]);
 
-const methodStyles: Record<Method, string> = {
-  GET: "bg-blue-950 text-blue-300",
-  POST: "bg-emerald-950 text-emerald-300",
-  PUT: "bg-amber-950 text-amber-300",
-  PATCH: "bg-amber-950 text-amber-300",
-  DELETE: "bg-red-950 text-red-300",
-  HEAD: "bg-gray-800 text-gray-300",
-  OPTIONS: "bg-gray-800 text-gray-300",
-};
-
-function getAuthorization(method: Method, path: string, security: Operation["security"]) {
-  if (serviceAccountPaths.has(path)) return "服务账号";
-  if (method === "POST" && path === "/publishers/{publisherId}/nodes/{nodeId}/versions") return "发布者 PAT";
-  if (method === "POST" && path.endsWith("/ban")) return "管理员 JWT";
-  if (security?.length === 0) return "公开";
+function getAuthorization(t: Translate, method: Method, path: string, security: Operation["security"]) {
+  if (serviceAccountPaths.has(path)) return t("api.serviceAccount");
+  if (method === "POST" && path === "/publishers/{publisherId}/nodes/{nodeId}/versions") return t("api.publisherPat");
+  if (method === "POST" && path.endsWith("/ban")) return t("api.adminJwt");
+  if (security?.length === 0) return t("api.public");
   const schemes = security?.flatMap((requirement) => Object.keys(requirement)) ?? [];
-  return schemes.length > 0 ? [...new Set(schemes)].join(" / ") : "OpenAPI 未声明";
+  return schemes.length > 0 ? [...new Set(schemes)].join(" / ") : t("api.undeclared");
 }
 
-function listEndpoints(spec?: ApiSpec) {
+function listEndpoints(t: Translate, spec?: ApiSpec) {
   const documented = Object.entries(spec?.paths ?? {}).flatMap(([path, item]) =>
     methods.flatMap((method) => {
       const operation = item?.[method.toLowerCase() as Lowercase<Method>];
@@ -168,14 +161,14 @@ function listEndpoints(spec?: ApiSpec) {
         method,
         path,
         parameters: Array.from(parameters.values()),
-        authorization: getAuthorization(method, path, operation.security ?? spec?.security),
+        authorization: getAuthorization(t, method, path, operation.security ?? spec?.security),
       }];
     }),
   );
   const endpoints = new Map<string, Endpoint>(
     documented.map((endpoint) => [`${endpoint.method} ${endpoint.path}`, endpoint]),
   );
-  for (const endpoint of supplementalEndpoints) {
+  for (const endpoint of supplementalEndpoints(t)) {
     const key = `${endpoint.method} ${endpoint.path}`;
     if (!endpoints.has(key)) endpoints.set(key, endpoint);
   }
@@ -187,36 +180,47 @@ async function loadApiSpec(url: string, signal: AbortSignal): Promise<ApiSpec> {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const spec = await response.json();
   if (!spec?.paths || typeof spec.paths !== "object" || Array.isArray(spec.paths)) {
-    throw new Error("OpenAPI 定义缺少 paths");
+    throw new Error("OpenAPI definition is missing paths");
   }
   return spec;
 }
 
+const methodStyles: Record<Method, string> = {
+  GET: "bg-blue-950 text-blue-300",
+  POST: "bg-emerald-950 text-emerald-300",
+  PUT: "bg-amber-950 text-amber-300",
+  PATCH: "bg-amber-950 text-amber-300",
+  DELETE: "bg-red-950 text-red-300",
+  HEAD: "bg-gray-800 text-gray-300",
+  OPTIONS: "bg-gray-800 text-gray-300",
+};
+
 function EndpointDetails({ endpoint }: { endpoint: Endpoint }) {
+  const { t } = useNextTranslation("management");
   return (
     <details className="group rounded-lg border border-gray-700 bg-gray-900">
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 [&::-webkit-details-marker]:hidden">
-        <span className={`rounded px-2 py-1 font-mono text-xs font-semibold ${methodStyles[endpoint.method]}`}>
+        <span dir="ltr" className={`rounded px-2 py-1 font-mono text-xs font-semibold ${methodStyles[endpoint.method]}`}>
           {endpoint.method}
         </span>
-        <code className="min-w-0 flex-1 break-all text-xs text-gray-100 sm:text-sm">{endpoint.path}</code>
-        <FiChevronDown aria-hidden="true" className="shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+        <code dir="ltr" className="min-w-0 flex-1 break-all text-xs text-gray-100 sm:text-sm">{endpoint.path}</code>
+        <FiChevronDown aria-hidden="true" className="shrink-0 text-gray-400 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         {endpoint.summary && (
           <span className="w-full break-words text-sm text-gray-400">{endpoint.summary}</span>
         )}
       </summary>
       <div className="space-y-4 border-t border-gray-700 px-4 py-3 text-sm text-gray-300">
         {endpoint.description && <p className="whitespace-pre-line">{endpoint.description}</p>}
-        <p>认证方式 · {endpoint.authorization}</p>
+        <p>{t("api.authorization", { method: endpoint.authorization })}</p>
         {endpoint.parameters && endpoint.parameters.length > 0 && (
           <div>
-            <h3 className="mb-2 font-medium text-white">请求参数</h3>
+            <h3 className="mb-2 font-medium text-white">{t("api.parameters")}</h3>
             <ul className="space-y-1">
               {endpoint.parameters.map((parameter) => (
                 <li key={parameter.$ref ?? `${parameter.in}:${parameter.name}`}>
-                  <code className="break-all text-blue-300">{parameter.name ?? parameter.$ref}</code>
+                  <code dir="ltr" className="break-all text-blue-300">{parameter.name ?? parameter.$ref}</code>
                   {parameter.in && <span> · {parameter.in}</span>}
-                  {parameter.required && <span> · 必填</span>}
+                  {parameter.required && <span> · {t("api.required")}</span>}
                   {parameter.description && <span> · {parameter.description}</span>}
                 </li>
               ))}
@@ -225,15 +229,15 @@ function EndpointDetails({ endpoint }: { endpoint: Endpoint }) {
         )}
         {endpoint.requestBody && (
           <div>
-            <h3 className="mb-2 font-medium text-white">请求体</h3>
-            <pre className="max-h-64 overflow-auto rounded-md bg-black/20 p-3 text-xs">
+            <h3 className="mb-2 font-medium text-white">{t("api.requestBody")}</h3>
+            <pre dir="ltr" className="max-h-64 overflow-auto rounded-md bg-black/20 p-3 text-xs">
               {JSON.stringify(endpoint.requestBody, null, 2)}
             </pre>
           </div>
         )}
         {endpoint.responses && (
           <div>
-            <h3 className="mb-2 font-medium text-white">响应</h3>
+            <h3 className="mb-2 font-medium text-white">{t("api.responses")}</h3>
             <ul className="space-y-1">
               {Object.entries(endpoint.responses).map(([status, response]) => (
                 <li key={status}><code className="text-blue-300">{status}</code> · {response.description}</li>
@@ -247,6 +251,7 @@ function EndpointDetails({ endpoint }: { endpoint: Endpoint }) {
 }
 
 export default function ApiReference({ apiBase = process.env.NEXT_PUBLIC_BACKEND_URL ?? "" }: { apiBase?: string }) {
+  const { t } = useNextTranslation("management");
   const [search, setSearch] = useState("");
   const specUrl = `${apiBase.replace(/\/+$/, "")}/openapi`;
   const { data: spec, error, isPending, refetch } = useQuery({
@@ -256,7 +261,7 @@ export default function ApiReference({ apiBase = process.env.NEXT_PUBLIC_BACKEND
     staleTime: 60_000,
   });
   const filter = search.trim().toLowerCase();
-  const endpoints = listEndpoints(spec);
+  const endpoints = listEndpoints(t, spec);
   const filteredEndpoints = endpoints.filter((endpoint) =>
     [endpoint.method, endpoint.path, endpoint.summary, endpoint.description, endpoint.authorization, ...(endpoint.tags ?? [])]
       .join(" ")
@@ -267,7 +272,7 @@ export default function ApiReference({ apiBase = process.env.NEXT_PUBLIC_BACKEND
   return (
     <section aria-labelledby="registry-api-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="registry-api-title" className="text-xl font-semibold text-white">API 参考</h2>
+        <h2 id="registry-api-title" className="text-xl font-semibold text-white">{t("api.title")}</h2>
         <a
           className="inline-flex items-center gap-2 rounded text-sm text-blue-300 hover:text-blue-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
           href={specUrl}
@@ -278,27 +283,27 @@ export default function ApiReference({ apiBase = process.env.NEXT_PUBLIC_BACKEND
         </a>
       </div>
       <div className="relative mb-3 max-w-md">
-        <label htmlFor="registry-api-search" className="sr-only">筛选 API</label>
-        <FiSearch aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <label htmlFor="registry-api-search" className="sr-only">{t("api.searchLabel")}</label>
+        <FiSearch aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-gray-400" />
         <input
           id="registry-api-search"
           type="search"
-          placeholder="按路径、方法或名称筛选"
+          placeholder={t("api.searchPlaceholder")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="w-full rounded-lg border border-gray-700 bg-gray-800 py-2.5 pl-10 pr-3 text-sm text-white placeholder:text-gray-400 focus:border-blue-500 focus:ring-blue-500"
+          className="w-full rounded-lg border border-gray-700 bg-gray-800 py-2.5 ps-10 pe-3 text-sm text-white placeholder:text-gray-400 focus:border-blue-500 focus:ring-blue-500"
         />
       </div>
-      {isPending && <p role="status" className="mb-3 text-sm text-gray-300">正在读取服务的接口定义…</p>}
+      {isPending && <p role="status" className="mb-3 text-sm text-gray-300">{t("api.loading")}</p>}
       {error && (
         <div role="alert" className="mb-3 text-sm text-red-300">
-          无法读取服务的接口定义。当前显示自托管接口。
-          <button type="button" onClick={() => refetch()} className="ml-2 rounded text-blue-300 underline">
-            重试
+          {t("api.loadFailed")}
+          <button type="button" onClick={() => refetch()} className="ms-2 rounded text-blue-300 underline">
+            {t("common.retry")}
           </button>
         </div>
       )}
-      {filteredEndpoints.length === 0 && <p className="text-sm text-gray-300">没有找到匹配的接口。</p>}
+      {filteredEndpoints.length === 0 && <p className="text-sm text-gray-300">{t("api.noMatches")}</p>}
       <div className="space-y-2">
         {filteredEndpoints.map((endpoint) => (
           <EndpointDetails key={`${endpoint.method} ${endpoint.path}`} endpoint={endpoint} />

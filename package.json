@@ -49,6 +49,7 @@
     "@types/md5": "^2.3.5",
     "@types/react-syntax-highlighter": "^15.5.13",
     "@types/yaml": "^1.9.7",
+    "@zip.js/zip.js": "2.25.1",
     "accept-language-parser": "^1.5.0",
     "algoliasearch": "^4.25.2",
     "axios": "^1.11.0",
@@ -95,6 +96,7 @@
     "semver": "^7.7.4",
     "sflow": "^1.24.5",
     "sharp": "^0.34.3",
+    "smol-toml": "1.9.1",
     "styled-jsx": "^5.1.7",
     "yaml": "^2.8.1",
     "zod": "^3.25.76"
