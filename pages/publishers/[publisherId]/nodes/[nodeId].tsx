@@ -35,7 +35,9 @@ const NodeView = () => {
         >
           {publisher?.name || publisherId}
         </Breadcrumb.Item>
-        <Breadcrumb.Item className="text-blue-500">{nodeId as string}</Breadcrumb.Item>
+        <Breadcrumb.Item className="min-w-0 text-blue-500 [&>span]:min-w-0 [&>svg]:shrink-0">
+          <bdi className="min-w-0 [overflow-wrap:anywhere]">{nodeId as string}</bdi>
+        </Breadcrumb.Item>
       </Breadcrumb>
 
       <NodeDetails />

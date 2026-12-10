@@ -12,6 +12,7 @@ import { useSearchNodes } from "@/src/api/generated";
 import { useNextTranslation } from "@/src/hooks/i18n";
 import CustomSearchPagination from "../common/CustomSearchPagination";
 import GenericHeader from "../common/GenericHeader";
+import NodeAvatar from "../nodes/NodeAvatar";
 import { PublisherId } from "../Search/PublisherId";
 import Hit from "../Search/SearchHit";
 
@@ -199,7 +200,15 @@ function SelfHostedRegistry() {
                 href={`/nodes/${encodeURIComponent(node.id)}`}
                 className="registry-control registry-pack-card flex h-full min-w-0 flex-col rounded-lg p-4 text-white"
               >
-                <h2 className="break-words font-bold leading-snug tracking-tight" dir="auto">{node.name || node.id}</h2>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <NodeAvatar
+                    packageId={node.id}
+                    name={node.name || node.id}
+                    icon={node.icon}
+                    className="w-8 rounded-md text-xs"
+                  />
+                  <h2 className="min-w-0 break-words font-bold leading-snug tracking-tight" dir="auto">{node.name || node.id}</h2>
+                </div>
                 {node.description && <p className="mb-1 mt-3 line-clamp-2 break-words text-sm leading-relaxed text-gray-300" dir="auto">{node.description}</p>}
                 {(publisherName || version || downloads > 0 || stars > 0) && (
                   <div className="registry-package-meta mt-auto flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-4 text-xs">

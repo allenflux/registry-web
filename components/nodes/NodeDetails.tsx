@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { intlFormatDistance } from "date-fns";
 import download from "downloadjs";
 import { Button, Label, Spinner } from "flowbite-react";
-import Image from "next/image";
 import { useRouter } from "next/router";
 import React, { ReactNode, useState } from "react";
 import { HiTrash } from "react-icons/hi";
@@ -22,9 +21,9 @@ import {
   useListPublishersForUser,
   useUpdateNode,
 } from "@/src/api/generated";
-import nodesLogo from "@/src/assets/images/nodesLogo.svg";
 import { useNextTranslation } from "@/src/hooks/i18n";
 import CopyableCodeBlock from "../CodeBlock/CodeBlock";
+import NodeAvatar from "./NodeAvatar";
 import { NodeDeleteModal } from "./NodeDeleteModal";
 import { NodeEditModal } from "./NodeEditModal";
 import NodeStatusBadge from "./NodeStatusBadge";
@@ -335,23 +334,21 @@ const NodeDetails = () => {
   return (
     <>
       {/* TODO(sno): unwrap this div out of fragment in another PR */}
-      <div className="flex flex-wrap justify-between p-8 text-white bg-gray-900 rounded-md lg:flex-nowrap lg:justify-between lg:gap-12">
-        <div className="w-full lg:w-1/5 ">
-          <Image
-            src={node?.icon || nodesLogo}
-            alt="icon"
-            width={240}
-            height={240}
-            layout="fixed"
-            className="rounded-md"
+      <div className="flex flex-wrap justify-between gap-y-5 rounded-md bg-gray-900 p-4 text-white sm:p-8 lg:flex-nowrap lg:gap-12">
+        <div className="w-full min-w-0 lg:w-1/5">
+          <NodeAvatar
+            packageId={node.id || nodeId}
+            name={node.name || nodeId}
+            icon={node.icon}
+            className="w-32 max-w-full rounded-xl text-4xl lg:w-full lg:max-w-[15rem] lg:text-6xl"
           />
         </div>
-        <div className="w-full mx-auto lg:w-2/3">
+        <div className="mx-auto w-full min-w-0 lg:w-2/3">
           <div className="rounded-lg shadow ">
             <div className="">
               <div className="flex items-start justify-between">
-                <div>
-                  <h1 className="text-[48px] font-bold">{node.name}</h1>
+                <div className="min-w-0">
+                  <h1 className="text-3xl font-bold [overflow-wrap:anywhere] sm:text-[48px]">{node.name}</h1>
 
                   <p className="text-[18px] pt-2 text-gray-300 space-x-2" hidden={isUnclaimed}>
                     {nodeMetadata}

@@ -25,7 +25,9 @@ const NodeView = () => {
             {t("Home")}
           </Breadcrumb.Item>
           <Breadcrumb.Item className="dark">{t("All Nodes")}</Breadcrumb.Item>
-          <Breadcrumb.Item className="dark text-blue-500">{nodeId as string}</Breadcrumb.Item>
+          <Breadcrumb.Item className="min-w-0 dark text-blue-500 [&>span]:min-w-0 [&>svg]:shrink-0">
+            <bdi className="min-w-0 [overflow-wrap:anywhere]">{nodeId as string}</bdi>
+          </Breadcrumb.Item>
         </Breadcrumb>
       </div>
 
