@@ -5,6 +5,7 @@ import React from "react";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import analytic from "src/analytic/analytic";
+import { REGISTRY_SELF_HOSTED } from "@/src/constants";
 import { useNextTranslation } from "../src/hooks/i18n";
 import { useFirebaseUser } from "../src/hooks/useFirebaseUser";
 import Container from "./common/Container";
@@ -33,14 +34,25 @@ export default function Layout({ children }: React.PropsWithChildren) {
       <Head>
         <title>{t("ComfyUI Registry")}</title>
         <meta name="description" content={t("Discover and install ComfyUI custom nodes.")} />
-        <link rel="icon" href={`${router.basePath}/favicon.ico`} />
+        {REGISTRY_SELF_HOSTED ? (
+          <link rel="icon" type="image/svg+xml" sizes="any" href={`${router.basePath}/registry-tab-icon.svg`} />
+        ) : (
+          <link rel="icon" href={`${router.basePath}/favicon.ico`} />
+        )}
         <ThemeModeScript />
       </Head>
       <Container>
-        {!(isLoginPage || isSignupPage || isReservedPath) && (
-          <Header isLoggedIn={loading || !!user} title={t("Your Nodes")} />
-        )}
-        <main>{children}</main>
+        <div className={REGISTRY_SELF_HOSTED ? "flex min-h-screen flex-col" : undefined}>
+          {!(isLoginPage || isSignupPage || isReservedPath) && (
+            <Header isLoggedIn={loading || !!user} title={t("Your Nodes")} />
+          )}
+          <main className={REGISTRY_SELF_HOSTED ? "flex-1" : undefined}>{children}</main>
+          {REGISTRY_SELF_HOSTED && !isReservedPath && (
+            <footer className="border-t border-gray-800 py-5 text-center text-xs text-gray-400">
+              by allenflux
+            </footer>
+          )}
+        </div>
       </Container>
       <ToastContainer />
     </>

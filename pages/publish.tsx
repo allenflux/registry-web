@@ -1,18 +1,23 @@
 import { Button, Label, TextInput } from 'flowbite-react'
+import { useQueryClient } from '@tanstack/react-query'
 import Head from 'next/head'
+import Link from 'next/link'
+import { useRouter } from 'next/router'
 import {
   type ComponentPropsWithoutRef,
   type FormEvent,
   type Ref,
+  useEffect,
   useRef,
   useState,
 } from 'react'
-import { HiOutlineClipboardCopy, HiOutlineUpload } from 'react-icons/hi'
+import { FiArrowLeft, FiClipboard, FiUploadCloud } from 'react-icons/fi'
 import type {
   PublishNodeVersion201,
   PublishNodeVersionBody,
 } from '@/src/api/generated'
 import { REGISTRY_SELF_HOSTED } from '@/src/constants'
+import { managementSessionKey, useManagementSession } from '@/src/hooks/useManagementSession'
 import { customThemeTextInput } from '@/utils/comfyTheme'
 
 const versionPattern = /^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/
@@ -211,12 +216,22 @@ async function uploadArchive({ file, url, digest }: Upload) {
   if (response.ok) return
   if (response.status === 409) {
     // A response may have been interrupted after the upload was committed.
-    const stored = await fetch(new URL(url.pathname, url.origin), {
+    const downloadUrl = new URL(url.pathname, url.origin)
+    const readOptions = {
       credentials: 'omit',
       redirect: 'error',
       cache: 'no-store',
-    })
-    if (stored.ok && (await sha256(await stored.blob())) === digest) return
+    } as const
+    const metadata = await fetch(downloadUrl, { ...readOptions, method: 'HEAD' })
+    if (metadata.ok) {
+      const storedDigest = metadata.headers.get('X-Checksum-Sha256')
+      if (storedDigest === digest) return
+      // Older on-disk packages may not have a checksum sidecar.
+      if (!storedDigest) {
+        const stored = await fetch(downloadUrl, readOptions)
+        if (stored.ok && (await sha256(await stored.blob())) === digest) return
+      }
+    }
     throw new Error('该版本已有内容不同的 ZIP。请用新版本重新构建节点包。')
   }
   if (response.status === 403) {
@@ -248,6 +263,26 @@ function PublishField({ label, wide, inputRef, ...input }: FieldProps) {
 }
 
 export default function PublishPage() {
+  const router = useRouter()
+  const { status } = useManagementSession()
+
+  useEffect(() => {
+    if (status === 'anonymous') void router.replace('/manage/login?next=publish')
+  }, [router, status])
+
+  if (REGISTRY_SELF_HOSTED && (status === 'authenticated' || status === 'disabled')) {
+    return <PublishForm admin={status === 'authenticated'} />
+  }
+
+  const message = !REGISTRY_SELF_HOSTED ? '请在私有 Registry 上打开发布页面。'
+    : status === 'error' ? '无法连接管理服务，请检查 Registry API 地址。'
+    : '正在检查登录状态…'
+
+  return <p className="mx-auto max-w-6xl px-5 py-9 text-gray-300" role="status">{message}</p>
+}
+
+function PublishForm({ admin }: { admin: boolean }) {
+  const queryClient = useQueryClient()
   const [file, setFile] = useState<File>()
   const [pack, setPack] = useState('')
   const [version, setVersion] = useState('')
@@ -304,9 +339,8 @@ export default function PublishPage() {
       ) {
         throw new Error('请输入有效的源码地址。')
       }
-      if (!license || !personalAccessToken) {
-        throw new Error('请输入许可证和发布令牌。')
-      }
+      if (!license) throw new Error('请输入许可证。')
+      if (!admin && !personalAccessToken) throw new Error('请输入发布令牌。')
       const registry = registryBase()
       setStatus('正在检查 ZIP 并计算 SHA-256…')
       const identity = await checkArchive(file)
@@ -320,8 +354,7 @@ export default function PublishPage() {
         )
       }
       const digest = await sha256(file)
-      const payload: PublishNodeVersionBody = {
-        personal_access_token: personalAccessToken,
+      const payload: Omit<PublishNodeVersionBody, 'personal_access_token'> = {
         node: {
           id: name,
           name,
@@ -333,17 +366,21 @@ export default function PublishPage() {
         node_version: { version: release, dependencies: [] },
       }
       setStatus('正在登记节点版本…')
-      const endpoint = `${registry.href.replace(/\/$/, '')}/publishers/${publisher}/nodes/${name}/versions`
+      const managementPrefix = admin ? '/selfhosted/admin' : ''
+      const endpoint = `${registry.href.replace(/\/$/, '')}${managementPrefix}/publishers/${publisher}/nodes/${name}/versions`
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        credentials: 'omit',
+        body: JSON.stringify(admin ? payload : { ...payload, personal_access_token: personalAccessToken }),
+        credentials: admin ? 'same-origin' : 'omit',
         redirect: 'error',
       })
       if (response.status !== 201) {
         if (response.status === 401 || response.status === 403) {
-          throw new Error('发布令牌无效，或发布者没有权限发布此节点。')
+          if (admin && response.status === 401) {
+            void queryClient.invalidateQueries({ queryKey: managementSessionKey })
+          }
+          throw new Error(admin ? '无法验证管理会话或发布者权限，请检查登录状态。' : '发布令牌无效，或发布者没有权限发布此节点。')
         }
         if (response.status === 400 || response.status === 409) {
           throw new Error('无法登记版本。请检查包信息和版本是否已经存在。')
@@ -400,6 +437,11 @@ export default function PublishPage() {
         <title>发布节点 · Comfy Registry</title>
       </Head>
       <header className="mb-7">
+        {admin && (
+          <Link href="/manage" className="mb-4 inline-flex items-center gap-2 text-sm text-gray-400 hover:text-gray-100">
+            <FiArrowLeft className="h-4 w-4" aria-hidden="true" /> 返回管理
+          </Link>
+        )}
         <h1 className="text-3xl font-bold tracking-tight">发布节点</h1>
         <p className="mt-2 text-sm text-gray-300">
           上传节点 ZIP，生成可用于 ComfyUI 镜像构建的固定版本条目。
@@ -420,10 +462,9 @@ export default function PublishPage() {
                   htmlFor="node-archive"
                   className="flex min-w-0 cursor-pointer items-center gap-4 rounded-xl border border-dashed border-gray-500 bg-gray-900 p-4 hover:border-gray-300 focus-within:outline focus-within:outline-2 focus-within:outline-blue-400"
                 >
-                  <HiOutlineUpload
-                    className="h-6 w-6 shrink-0 text-blue-300"
-                    aria-hidden="true"
-                  />
+                  <span className="shrink-0 rounded-lg border border-blue-400/20 bg-blue-500/10 p-2.5 text-blue-300">
+                    <FiUploadCloud className="h-5 w-5" aria-hidden="true" />
+                  </span>
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">
                       {file?.name || '选择节点 ZIP'}
@@ -491,13 +532,15 @@ export default function PublishPage() {
                   name="publisher"
                   placeholder="例如 allenflux"
                 />
-                <PublishField
-                  id="node-token"
-                  label="发布令牌"
-                  inputRef={token}
-                  type="password"
-                  autoComplete="off"
-                />
+                {!admin && (
+                  <PublishField
+                    id="node-token"
+                    label="发布令牌"
+                    inputRef={token}
+                    type="password"
+                    autoComplete="off"
+                  />
+                )}
               </div>
             </fieldset>
             <div className="flex flex-wrap items-center gap-3 border-t border-gray-700 pt-5">
@@ -559,7 +602,7 @@ export default function PublishPage() {
                       }
                     }}
                   >
-                    <HiOutlineClipboardCopy
+                    <FiClipboard
                       className="mr-2 h-4 w-4"
                       aria-hidden="true"
                     />

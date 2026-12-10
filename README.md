@@ -31,7 +31,9 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ### 自托管 Registry
 
-自托管模式从 Go Registry 读取节点目录和详情。在 `/ui/publish` 选择已构建的节点 ZIP，填写匹配的发布信息和发布者令牌。发布完成后，页面会提供可复制的 `包名@版本#SHA256` 条目，用于 ComfyUI 的预装清单。
+自托管模式从 Go Registry 读取节点目录、关键词搜索和分页结果。访客可直接浏览 `/ui`。启用后端的 `REGISTRY_ADMIN_KEY` 后，通过 `/ui/manage/login` 登录进入管理页。管理页支持发布 ZIP、删除版本、下架节点包和搜索本实例的 API 参考。发布成功后可复制 `包名@版本#SHA256`，加入 ComfyUI 的预装清单。未启用管理登录的实例仍可通过 `/ui/publish` 使用发布者令牌。
+
+管理密钥只配置在 Go Registry 服务端。管理页面与 API 使用同一个来源。软删除保留已存储的 ZIP。
 
 构建前端时指定对外可访问的 Registry API 地址。反向代理把 `/ui` 和它的子路径交给前端，其余请求交给 Go Registry，这样网页、API 和签名上传地址使用同一个 HTTPS 来源。
 

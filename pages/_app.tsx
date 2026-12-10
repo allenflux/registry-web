@@ -9,6 +9,7 @@ import posthog from "posthog-js";
 import { useEffect } from "react";
 import { AXIOS_INSTANCE } from "@/src/api/mutator/axios-instance";
 import { REGISTRY_SELF_HOSTED } from "@/src/constants";
+import { managementSessionKey } from "@/src/hooks/useManagementSession";
 import app from "@/src/firebase";
 import FlowBiteThemeProvider from "../components/flowbite-theme";
 import Layout from "../components/layout";
@@ -116,6 +117,7 @@ const persistEffect = () => {
     // Only persist queries with these query keys
     dehydrateOptions: {
       shouldDehydrateQuery: ({ queryKey, state }) => {
+        if (queryKey[0] === managementSessionKey[0]) return false;
         // Don't persist pending queries as they can't be properly restored
         if (state.status === "pending") return false;
 

@@ -8,8 +8,10 @@ import { LocalizationContributeModal } from "./LocalizationContributeModal";
 
 export default function LanguageSwitcher({
   className,
+  variant = "default",
 }: {
   className?: string;
+  variant?: "default" | "toolbar";
 } = {}) {
   const { t, i18n, changeLanguage, currentLanguage } = useNextTranslation();
   const router = useRouter();
@@ -180,7 +182,12 @@ export default function LanguageSwitcher({
           aria-expanded={open}
           aria-label={t("Select language")}
           onClick={() => setOpen((o) => !o)}
-          className="flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-gray-600"
+          className={clsx(
+            "flex items-center gap-1 font-medium focus:outline-none focus:ring-2",
+            variant === "toolbar"
+              ? "h-9 rounded-md border border-gray-700 bg-gray-800/40 px-2.5 text-sm text-gray-200 hover:border-gray-600 hover:bg-gray-800 focus:ring-blue-400"
+              : "rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900 hover:bg-gray-100 focus:ring-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-gray-600",
+          )}
         >
           {currentLanguageLabel}
           <svg
