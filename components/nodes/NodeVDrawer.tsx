@@ -6,8 +6,10 @@ import { toast } from "react-toastify";
 import analytic from "src/analytic/analytic";
 import { INVALIDATE_CACHE_OPTION, shouldInvalidate } from "@/components/cache-control";
 import { useGetNodeVersion, useUpdateNodeVersion } from "@/src/api/generated";
+import { REGISTRY_SELF_HOSTED } from "@/src/constants";
 import { useNextTranslation } from "@/src/hooks/i18n";
 import { NodeVersionDeleteModal } from "./NodeVersionDeleteModal";
+import VersionComfyNodes from "./VersionComfyNodes";
 
 export function VersionReleaseDate({ date, className }: { date: string; className?: string }) {
   const { currentLanguage } = useNextTranslation();
@@ -35,21 +37,21 @@ type NodeVersionDialogProps = {
 const dialogTheme = {
   root: {
     base: "fixed inset-0 z-50 overflow-y-auto overflow-x-hidden",
-    show: { on: "flex bg-black/55 backdrop-blur-[2px]" },
+    show: { on: "flex bg-black/75 backdrop-blur-sm" },
   },
   content: {
-    base: "relative w-full p-4",
+    base: "relative w-full p-3 sm:p-5",
     inner:
-      "relative flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl bg-gray-900 shadow-2xl ring-1 ring-gray-700",
+      "relative flex max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-2xl bg-[#151f31] shadow-2xl ring-1 ring-[#536682] sm:max-h-[min(54rem,calc(100dvh-4rem))]",
   },
   header: {
-    base: "flex items-start justify-between gap-3 px-5 pt-5 sm:px-6 sm:pt-6",
-    title: "min-w-0 pt-1 text-lg font-semibold text-gray-100 [overflow-wrap:anywhere]",
+    base: "flex items-start justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7",
+    title: "min-w-0 pt-0.5 text-xl font-semibold tracking-tight text-[#f7f9ff] sm:text-2xl [overflow-wrap:anywhere]",
     close: {
-      base: "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-800 hover:text-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400",
+      base: "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#465975] bg-[#1d2a40] text-[#d3dff1] transition-colors hover:bg-[#2a3a56] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400",
     },
   },
-  body: { base: "min-h-0 overflow-y-auto px-5 pb-5 pt-2 sm:px-6 sm:pb-6" },
+  body: { base: "min-h-0 overflow-y-auto px-5 pb-5 pt-2 sm:px-8 sm:pb-8" },
 };
 
 export default function NodeVersionDialog({
@@ -106,7 +108,7 @@ export default function NodeVersionDialog({
 
   return (
     <>
-      <Modal show={!isDeleteModalOpen} size="lg" dismissible onClose={onClose} theme={dialogTheme}>
+      <Modal show={!isDeleteModalOpen} size="3xl" dismissible onClose={onClose} theme={dialogTheme}>
         <Modal.Header as="h2">
           {t("Version")} <bdi className="font-mono">{versionNumber}</bdi>
         </Modal.Header>
@@ -125,7 +127,7 @@ export default function NodeVersionDialog({
           ) : (
             <>
               {version.createdAt && (
-                <p className="text-sm text-gray-400">
+                <p className="text-sm text-[#c4d1e7]">
                   {t("Released")} <VersionReleaseDate date={version.createdAt} />
                 </p>
               )}
@@ -188,6 +190,9 @@ export default function NodeVersionDialog({
                     </button>
                   )}
                 </div>
+              )}
+              {REGISTRY_SELF_HOSTED && (
+                <VersionComfyNodes nodeId={nodeId} version={versionNumber} />
               )}
             </>
           )}

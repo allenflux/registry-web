@@ -105,6 +105,57 @@ const supplementalEndpoints = (t: Translate): Endpoint[] => [
     responses: { "201": { description: t("api.registeredArtifact") } },
   },
   {
+    method: "POST",
+    path: "/selfhosted/admin/nodes/{nodeId}/versions/{version}/comfy-nodes",
+    summary: t("api.importComfyNodes"),
+    description: t("api.importComfyNodesDescription"),
+    authorization: t("api.trustedNodeVerifier"),
+    parameters: [
+      { name: "nodeId", in: "path", required: true, description: t("common.packageId") },
+      { name: "version", in: "path", required: true, description: t("common.version") },
+      { name: "X-Node-Pack-SHA256", in: "header", required: true, description: t("api.nodeVerificationDigest") },
+      { name: "X-Node-Pack-Verification", in: "header", required: true, description: t("api.nodeVerificationSignature") },
+    ],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["version", "nodes"],
+            properties: {
+              version: { type: "integer", enum: [1] },
+              nodes: {
+                type: "array",
+                maxItems: 512,
+                items: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["id"],
+                  properties: {
+                    id: { type: "string" },
+                    name: { type: "string" },
+                    category: { type: "string" },
+                    schema: { type: "object", description: t("api.comfyNodeSchema") },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      "204": { description: t("api.comfyNodesImported") },
+      "400": { description: t("api.invalidComfyNodeManifest") },
+      "401": { description: t("api.invalidNodeVerificationSignature") },
+      "404": { description: t("api.activeVersionNotFound") },
+      "409": { description: t("api.nodeVerificationConflict") },
+      "503": { description: t("api.nodeVerifierDisabled") },
+    },
+  },
+  {
     method: "DELETE",
     path: "/selfhosted/admin/nodes/{nodeId}",
     summary: t("api.unlistPackage"),
@@ -139,6 +190,7 @@ const serviceAccountPaths = new Set([
 ]);
 
 function getAuthorization(t: Translate, method: Method, path: string, security: Operation["security"]) {
+  if (method === "GET" && path === "/nodes/{nodeId}/versions/{version}/comfy-nodes") return t("api.public");
   if (serviceAccountPaths.has(path)) return t("api.serviceAccount");
   if (method === "POST" && path === "/publishers/{publisherId}/nodes/{nodeId}/versions") return t("api.publisherPat");
   if (method === "POST" && path.endsWith("/ban")) return t("api.adminJwt");

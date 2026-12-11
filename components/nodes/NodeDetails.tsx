@@ -73,7 +73,7 @@ const NodeDetails = () => {
   // parse query parameters from the URL
   // note: publisherId can be undefined when accessing `/nodes/[nodeId]`
   const router = useRouter();
-  const { publisherId: _publisherId, nodeId: _nodeId } = router.query;
+  const { publisherId: _publisherId, nodeId: _nodeId, version: requestedVersion } = router.query;
   const nodeId = String(_nodeId); // nodeId is always string
 
   // fetch node details and permissions with no-cache headers for real-time data
@@ -119,6 +119,21 @@ const NodeDetails = () => {
       },
     },
   );
+
+  const linkedVersion = REGISTRY_SELF_HOSTED && typeof requestedVersion === "string" &&
+    nodeVersions?.some(({ version }) => version === requestedVersion)
+    ? requestedVersion
+    : null;
+  const visibleVersion = selectedVersion ?? linkedVersion;
+
+  function closeVersion() {
+    setSelectedVersion(null);
+    if (linkedVersion) {
+      const query = { ...router.query };
+      delete query.version;
+      void router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false });
+    }
+  }
 
   const isUnclaimed = node?.publisher?.id === UNCLAIMED_ADMIN_PUBLISHER_ID;
   const registryUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
@@ -657,12 +672,13 @@ const NodeDetails = () => {
         publisherId={publisherId}
       />
 
-      {selectedVersion && (
+      {visibleVersion && (
         <NodeVersionDialog
-          onClose={() => setSelectedVersion(null)}
+          key={visibleVersion}
+          onClose={closeVersion}
           nodeId={nodeId}
           publisherId={publisherId}
-          versionNumber={selectedVersion}
+          versionNumber={visibleVersion}
           canEdit={canEdit}
           onUpdate={() => {
             refetchVersions();

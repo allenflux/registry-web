@@ -4,7 +4,11 @@ import i18nextResourcesToBackend from "i18next-resources-to-backend";
 import { useRouter } from "next/router";
 import { initReactI18next, useTranslation } from "react-i18next";
 import reactUseCookie from "react-use-cookie";
-import { LANGUAGE_STORAGE_KEY, SUPPORTED_LANGUAGES } from "@/src/constants";
+import enCommon from "@/locales/en/common.json";
+import enManagement from "@/locales/en/management.json";
+import zhCommon from "@/locales/zh/common.json";
+import zhManagement from "@/locales/zh/management.json";
+import { LANGUAGE_STORAGE_KEY, REGISTRY_SELF_HOSTED, SUPPORTED_LANGUAGES } from "@/src/constants";
 
 const i18n = i18next
   .use(I18nextBrowserLanguageDetector)
@@ -20,6 +24,15 @@ const i18n = i18next
     supportedLngs: SUPPORTED_LANGUAGES,
     defaultNS: "common",
     fallbackNS: "common",
+    ...(REGISTRY_SELF_HOSTED && {
+      // Keep the primary self-hosted translations available during both prerendering and hydration.
+      resources: {
+        en: { common: enCommon, management: enManagement },
+        zh: { common: zhCommon, management: zhManagement },
+      },
+      partialBundledLanguages: true,
+      react: { useSuspense: false },
+    }),
 
     // not needed for react as it escapes by default
     interpolation: { escapeValue: false },
