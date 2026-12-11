@@ -48,7 +48,7 @@ export default function Layout({ children }: React.PropsWithChildren) {
           )}
           <main className={REGISTRY_SELF_HOSTED ? "flex-1" : undefined}>{children}</main>
           {REGISTRY_SELF_HOSTED && !isReservedPath && (
-            <footer className="border-t border-gray-800 py-5 text-center text-xs text-gray-400">
+            <footer className="mx-auto w-full max-w-6xl px-4 pb-4 pt-5 text-left text-xs text-gray-400/80">
               by allenflux
             </footer>
           )}
